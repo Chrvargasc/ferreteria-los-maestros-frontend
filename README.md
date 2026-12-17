@@ -2,7 +2,6 @@
 
 Este proyecto es la tienda web de **Ferretería Los Maestros**. Se inició en HTML, CSS y JavaScript (EP1), se migró a **React + Vite** (EP2) y después se integró con Spring Boot (EP3). Para el Examen Final se conservó la interfaz y se dividió el backend de negocio en **Productos** y **Ventas**, manteniendo **Auth** por separado.
 
-> Este README describe la versión del Examen Final probada localmente el **17 de diciembre de 2026**, no la versión antigua de EP2.
 
 ## 1. Arquitectura actual
 
