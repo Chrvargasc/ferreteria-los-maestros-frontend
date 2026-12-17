@@ -8,7 +8,8 @@ import {
 } from "./sesion";
 
 // Dirección base de la API de la tienda (Guía 16). Se define en .env.development y la entrega Vite
-export const API_URL = import.meta.env.VITE_API_URL;
+export const API_URL = import.meta.env.VITE_API_URL; // Productos
+export const VENTAS_API_URL = import.meta.env.VITE_VENTAS_API_URL || API_URL;
 
 // Si al token le quedan menos minutos que esto, se renueva antes de usarlo
 const MINUTOS_PARA_RENOVAR = 10;

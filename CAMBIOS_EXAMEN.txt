@@ -1,0 +1,27 @@
+FERRETERÍA LOS MAESTROS - RESUMEN DEL EXAMEN FINAL (17/12/2026)
+
+EP1: HTML, CSS y JavaScript.
+EP2: React + Vite, Router, Bootstrap, Context y Vitest.
+EP3: integración de React con Auth y un backend de negocio.
+Examen: separación del backend de negocio en Productos y Ventas, manteniendo Auth.
+
+SERVICIOS ACTUALES
+- Auth 8081: usuarios, login, registro, JWT y roles; BD ferreteria_auth.
+- Productos 8080: catálogo, categorías y stock; BD ferreteria_los_maestros.
+- Ventas 8082: compras, boletas y detalles; BD ferreteria_ventas.
+- React 5173: consume las tres APIs según archivos .env.
+
+Se conservan las pantallas, el carrito y las pruebas React de EP3. La actualización principal del frontend es la separación de las URL de Productos y Ventas. En Productos se corrigió el dialecto de Hibernate a MariaDBDialect para permitir la reserva de stock en MariaDB.
+
+PRUEBAS EJECUTADAS EN EL EQUIPO DEL ESTUDIANTE
+- React: 40/40 en 22 archivos (Vitest).
+- Auth: 12/12 (JUnit).
+- Productos: 3/3 (JUnit).
+- Ventas: 3/3 (JUnit).
+- Total: 58/58 aprobadas.
+- Cobertura React: sentencias 88,68 %, ramas 73,41 %, funciones 78,57 %, líneas 88,68 %.
+- Cobertura Java: no medida.
+
+La compra de prueba LM-E7CBF250 registró 5 unidades de MC001 y redujo el stock de 80 a 75. Se probaron CRUD temporal de productos y restricciones 401/403. No se afirma despliegue AWS/Docker ni prueba exhaustiva de todos los escenarios.
+
+Los documentos antiguos de EP2 fueron retirados del ZIP del frontend, y las versiones académicas actuales se distribuyen como documentos independientes.
