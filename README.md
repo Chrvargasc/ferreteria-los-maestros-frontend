@@ -1,185 +1,156 @@
-# Ferretería Los Maestros - Frontend (EP2 + EP3)
+# Ferretería Los Maestros — Frontend React (Examen Final DSY1104)
 
-Migración a React + Vite del proyecto desarrollado en la Evaluación Parcial 1 de DSY1104.
-Desde la Evaluación Parcial 3 consume dos backend Spring Boot.
+Este proyecto es la tienda web de **Ferretería Los Maestros**. Se inició en HTML, CSS y JavaScript (EP1), se migró a **React + Vite** (EP2) y después se integró con Spring Boot (EP3). Para el Examen Final se conservó la interfaz y se dividió el backend de negocio en **Productos** y **Ventas**, manteniendo **Auth** por separado.
 
-## EP3: integración con los backend (Guías 16 y 17)
+> Este README describe la versión del Examen Final probada localmente el **17 de diciembre de 2026**, no la versión antigua de EP2.
 
-| Servicio | URL (`.env.development`) | Uso |
-|---|---|---|
-| Auth (`ferreteria-los-maestros-auth`) | `VITE_AUTH_API_URL=http://localhost:8081/api/v1` | Login, registro y renovación del token (`services/authService.js`) |
-| Tienda (`ferreteria-los-maestros-backend`) | `VITE_API_URL=http://localhost:8080/api/v1` | Productos, categorías y boletas (`services/api.js` y servicios) |
+## 1. Arquitectura actual
 
-- **Sesión:** el login devuelve un JWT. El token y el usuario se guardan en `sessionStorage`
-  (claves `token` y `usuario`): la sesión sobrevive a F5 y se borra al cerrar la pestaña o con
-  "Cerrar sesión".
-- **Token en las llamadas:** `services/api.js` agrega `Authorization: Bearer <token>`. Si al token
-  le quedan menos de 10 minutos, primero lo renueva con `POST /auth/renovar`.
-- **Token rechazado (401):** se cierra la sesión y aparece "Tu sesión expiró, inicia sesión
-  nuevamente.". En la tienda la lectura se reintenta sin token; en una ruta protegida se va a
-  `/login`; una compra no se reintenta (no queda como invitado sin que el cliente lo sepa).
-- **Roles** (`utils/roles.js`, tal como los entrega Auth):
+| Componente | Puerto local | Responsabilidad | Base de datos |
+|---|---:|---|---|
+| React + Vite | 5173 | Vistas, navegación, estados, formularios y carrito | No usa base de datos propia |
+| Auth — Spring Boot | 8081 | Registro, login, usuarios, roles y emisión/renovación de JWT | `ferreteria_auth` |
+| Productos — Spring Boot | 8080 | Catálogo, categorías, CRUD e inventario | `ferreteria_los_maestros` |
+| Ventas — Spring Boot | 8082 | Compras, boletas, detalles y anulación | `ferreteria_ventas` |
 
-| Rol | Ve |
+**Flujo de compra:** React → Ventas (8082) → API REST interna de Productos (8080) para reservar stock → Ventas guarda boleta y detalle. La reserva en Productos y el registro de Ventas son transacciones locales distintas; la lógica de compensación no sustituye una transacción distribuida completa.
+
+El frontend utiliza los siguientes servicios:
+
+- `src/services/authService.js` → Auth.
+- `src/services/productosService.js` → Productos.
+- `src/services/boletasService.js` → Ventas.
+- `src/services/api.js` → solicitudes HTTP, JWT y tratamiento de errores.
+
+## 2. Configuración y puesta en marcha (Windows)
+
+1. Inicia **MySQL/MariaDB** y prepara las tres bases con `infraestructura/crear_bases_tres_servicios.sql`, incluido en el ZIP completo. Si ya existían, **no las borres** y respalda sus datos antes de ejecutar los backends.
+2. Abre tres terminales en las respectivas carpetas `ferreteria-los-maestros-auth`, `ferreteria-los-maestros-productos` y `ferreteria-los-maestros-ventas`:
+
+   ```powershell
+   .\mvnw.cmd spring-boot:run
+   ```
+
+3. Desde la carpeta `ferreteria-los-maestros-frontend` ejecuta:
+
+   ```powershell
+   npm ci
+   npm run dev
+   ```
+
+4. Visita `http://localhost:5173`.
+
+`.env.development` ya define las direcciones de los tres servicios:
+
+```dotenv
+VITE_AUTH_API_URL=http://localhost:8081/api/v1
+VITE_API_URL=http://localhost:8080/api/v1
+VITE_VENTAS_API_URL=http://localhost:8082/api/v1
+```
+
+Si cambias esos valores, reinicia Vite. Las rutas de Swagger son:
+
+- Auth: `http://localhost:8081/swagger-ui/index.html`
+- Productos: `http://localhost:8080/swagger-ui/index.html`
+- Ventas: `http://localhost:8082/swagger-ui/index.html`
+
+**Nota de compatibilidad:** en la prueba local con MariaDB, el microservicio **Productos** necesitó `org.hibernate.dialect.MariaDBDialect` para ejecutar correctamente la reserva de stock. Esta corrección ya está incorporada al ZIP corregido. No confundas el cambio con una modificación del frontend.
+
+## 3. Vistas y funciones existentes
+
+| Zona | Funcionalidad |
 |---|---|
-| Invitado | Tienda: inicio, catálogo, categorías, ofertas, detalle, carrito y checkout como invitado |
-| `CLIENTE` | La tienda y Mi cuenta (`/mi-cuenta`, con sus compras reales de `GET /boletas/mias`) |
-| `VENDEDOR` | Solo Panel vendedor (`/vendedor`), Productos (`/inventario` y detalle sin compra) y Boletas (`/boletas`) |
-| `ADMINISTRADOR` | Todo: tienda, administración (`/admin`), inventario y boletas (puede anularlas) |
+| Tienda pública | Inicio, catálogo, categorías, ofertas, búsqueda, filtros y detalle de producto |
+| Cliente | Registro/login, Mi cuenta, carrito, checkout, retiro/despacho y confirmación |
+| Vendedor | Panel de trabajo, inventario, boletas y consulta de detalles |
+| Administrador | Panel administrativo y operaciones de crear, consultar, actualizar y eliminar productos; inventario y boletas |
 
-Las restricciones de pantalla son de navegación: la seguridad real está en los backend.
+Rutas principales: `/`, `/catalogo`, `/categorias`, `/ofertas`, `/producto/:codigo`, `/carrito`, `/login`, `/registro`, `/mi-cuenta`, `/checkout`, `/compra-exitosa`, `/pago-error`, `/vendedor`, `/inventario`, `/boletas` y `/admin`.
 
-### Producción (Guía 18)
+Los productos **no se guardan mediante un CRUD simulado en localStorage**: las operaciones administrativas usan `GET`, `POST`, `PUT` y `DELETE` de la API de Productos y se persisten en MariaDB. El carrito se gestiona en React con Context y localStorage. La sesión utiliza **sessionStorage** (`token`, `usuario`) y se recupera al recargar la página; se elimina al cerrar sesión o la pestaña. No se mantiene un modo de sesión local alternativo por “Recuérdame”.
 
-`npm run build` usa `.env.production`, con rutas relativas porque Nginx publica React y las dos
-API en la misma dirección:
+La API de Ventas calcula los importes efectivos y coordina el descuento de stock; el precio calculado por el navegador no es la fuente de verdad.
 
-```text
-VITE_AUTH_API_URL=/api/auth-service/v1     -> Auth   127.0.0.1:8081/api/v1
-VITE_API_URL=/api/tienda-service/v1        -> Tienda 127.0.0.1:8080/api/v1
-```
+## 4. Seguridad
 
-Como no llevan la IP, un cambio de IP de la EC2 no obliga a recompilar. `.env.production` se sube
-al repositorio (solo trae rutas, sin secretos). Pasos completos en
-`ferreteria-los-maestros-backend/deploy/DESPLIEGUE.md`.
+Auth autentica al usuario y entrega JWT. React añade `Authorization: Bearer <token>` cuando corresponde. Las rutas de React mejoran la navegación por rol, mientras que **Spring Security** determina los permisos de las operaciones del servidor.
 
-## Estado actual
+- Invitado: puede consultar el catálogo y usar el carrito según las rutas públicas.
+- `CLIENTE`: accede a Mi cuenta y a sus compras.
+- `VENDEDOR`: revisa inventario y boletas, sin gestión administrativa del catálogo.
+- `ADMINISTRADOR`: puede administrar productos y acceder a operaciones autorizadas.
 
-La base integra el trabajo funcional de los tres integrantes.
+Se comprobó que las peticiones sin token a `GET /api/v1/boletas` y `GET /api/v1/usuarios` responden **401**. Una petición a usuarios con JWT del vendedor responde **403**. También se verificó la redirección React de `/admin` a `/vendedor` para ese rol.
 
-### Integrante 1 - Tienda pública y catálogo
-- React + Vite.
-- React Bootstrap.
-- React Router.
-- Inicio.
-- Catálogo dinámico.
-- Búsqueda y filtro por categoría.
-- Vista Categorías.
-- Detalle con ruta dinámica `/producto/:codigo`.
-- Vista Ofertas.
-- Diseño responsive.
+Los usuarios de demostración se crean en el microservicio Auth. Sus contraseñas predeterminadas son **solo de desarrollo**; si un usuario ya existía, el arranque no reemplaza su contraseña.
 
-### Integrante 2 - Clientes y checkout
-- Registro con formulario controlado.
-- Validación de RUT, correo, teléfono y contraseñas.
-- Inicio de sesión.
-- Persistencia con `localStorage` o `sessionStorage` según "Recuérdame".
-- Panel protegido de cliente.
-- Checkout con datos de contacto.
-- Retiro en tienda o despacho.
-- Dirección condicional para despacho.
-- Forma de pago representada en frontend.
-- Confirmación y resumen de compra.
-- Vista de pago no procesado.
+## 5. Pruebas automatizadas y cobertura verificadas
 
-### Integrante 3 - Carrito y administración
-- Carrito React mediante Context y `useState`.
-- Persistencia automática del carrito con `useEffect` y `localStorage`.
-- Sumar, restar, eliminar y vaciar productos.
-- Validación contra stock disponible.
-- Contador de unidades en la navegación.
-- Inventario con búsqueda y alertas de stock bajo.
-- Panel de empleado.
-- Panel de administrador.
-- Roles protegidos para Cliente, Empleado y Administrador.
-- CRUD simulado de productos mediante archivo JavaScript y `localStorage`.
-- Los cambios CRUD se reflejan en catálogo, ofertas, inventario y administración.
+El **17 de diciembre de 2026** se ejecutaron localmente estas pruebas:
 
-## Ejecutar
+| Proyecto | Ejecutor | Pruebas aprobadas | Fallidas |
+|---|---|---:|---:|
+| React | Vitest + React Testing Library | 40 de 40 (22 archivos) | 0 |
+| Auth | JUnit / Maven | 12 de 12 | 0 |
+| Productos | JUnit / Maven | 3 de 3 | 0 |
+| Ventas | JUnit / Maven | 3 de 3 | 0 |
+| **Total** | | **58 de 58** | **0** |
 
-```bash
-npm install
-npm run dev
-```
+La cobertura global **de React solamente**, medida con `npm run coverage` y V8, fue:
 
-## Usuarios de prueba (solo desarrollo)
+| Sentencias | Ramas | Funciones | Líneas |
+|---:|---:|---:|---:|
+| 88,68 % | 73,41 % | 78,57 % | 88,68 % |
 
-Los crea el backend Auth al arrancar (ver su README). No se muestran en la pantalla de login.
+**58/58 pruebas aprobadas no significa 100 % de cobertura.** La cobertura Java no fue medida con JaCoCo. Los resultados están documentados en `Documento_Cobertura_Testing_EFT_Ferreteria_Los_Maestros.docx`, incluido entre los documentos académicos, **no dentro de esta carpeta de código**.
 
-| Rol | Correo | Clave |
-|---|---|---|
-| CLIENTE | `cliente@losmaestros.cl` | `cliente123` |
-| VENDEDOR | `vendedor@losmaestros.cl` | `vendedor123` |
-| ADMINISTRADOR | `admin@losmaestros.cl` | `admin123` |
+Comandos desde la carpeta del frontend:
 
-También se pueden crear clientes desde `/registro` (Auth siempre les asigna el rol `CLIENTE`).
-
-> En la EP2 la autenticación y el CRUD eran simulaciones en el navegador. Desde la EP3 los hacen
-> los backend; el carrito y el último pedido siguen en `localStorage`.
-
-## Rutas principales
-
-```text
-/
-/catalogo
-/categorias
-/ofertas
-/producto/:codigo
-/carrito
-/login
-/registro
-/mi-cuenta
-/checkout
-/compra-exitosa
-/pago-error
-/vendedor
-/inventario
-/boletas
-/admin
-```
-
-## Persistencia en el navegador
-
-```text
-localStorage:   ferreteriaCarritoReact, ferreteriaUltimoPedidoReact
-sessionStorage: token, usuario   (sesión de la Guía 17)
-```
-
-## CRUD de productos
-
-El archivo `src/services/productosService.js` implementa:
-
-```text
-obtenerProductos()
-crearProducto()
-actualizarProducto()
-eliminarProducto()
-restablecerProductos()
-```
-
-El administrador puede crear, editar y eliminar productos desde `/admin`. El catálogo inicial puede recuperarse con el botón `Restablecer`.
-
-## Pruebas unitarias
-
-El proyecto utiliza Vitest, jsdom, React Testing Library, jest-dom y user-event.
-
-Comandos:
-
-```bash
-npm test
-npm run test:watch
+```powershell
+npm run test
 npm run coverage
+npm run build
 ```
 
-La versión final mantiene **30 pruebas, 10 por integrante**, con casos de flujo e interacción ligados directamente al trabajo de cada integrante:
+Desde cada carpeta Java:
 
-- **Integrante 1 (1-10):** ProductoCard, búsqueda y filtros del catálogo, navegación por categoría, ofertas, detalle de producto e Inicio.
-- **Integrante 2 (11-20):** registro, login, persistencia de sesión, panel del cliente, checkout real y confirmación de compra.
-- **Integrante 3 (21-30):** reglas y persistencia del carrito, página Carrito, inventario, protección por roles, panel empleado, CRUD del panel administrador y persistencia del catálogo.
+```powershell
+.\mvnw.cmd test
+```
 
-El reporte HTML de cobertura se genera en `coverage/index.html`.
+Las advertencias de React Router relativas a su versión 7 y de Mockito sobre carga dinámica de agentes no provocaron fallos de test.
 
-**EP3 (Guía 17):** 40 pruebas en 22 archivos. Se adaptaron las de login, sesión, registro, checkout,
-detalle, inventario, roles y paneles (el login va contra Auth y los roles son `CLIENTE`, `VENDEDOR` y
-`ADMINISTRADOR`), y se agregaron la 31 a la 40: renovación del token, manejo del 401, boletas por rol,
-compra con sesión sin pedir `/detalles`, restricciones del vendedor y del cliente, y compras reales en
-Mi cuenta.
+## 6. Pruebas funcionales realizadas
 
-> Resultado final validado: **19/19 archivos de prueba y 30/30 pruebas aprobadas**. Cobertura V8: **85.08% statements, 70.00% branches, 73.91% functions y 85.08% lines**. La cobertura de `src/pages` alcanza **95.28%** de statements/lines.
+- Se pudo iniciar sesión como cliente, vendedor y administrador.
+- Se comprobó el catálogo con 10 productos y las pantallas de sus roles.
+- Se registró una compra de **5 sacos de cemento MC001** por **$29.950** (boleta `LM-E7CBF250`).
+- Se comprobó en MySQL la boleta, el detalle de 5 unidades y la disminución de stock de **80 a 75**.
+- Se probó crear, editar y eliminar el producto temporal `TEST001` desde el administrador.
+- Se comprobaron restricciones 401, 403 y de navegación por roles.
 
-## Próxima etapa
+Estas evidencias no significan que se hayan probado todas las rutas o escenarios de error; la anulación con restitución de stock, los cortes de red y el despliegue público permanecen pendientes de verificación específica.
 
-1. Desplegar el build final en AWS EC2 con Nginx.
-2. Registrar la IP o URL de despliegue y comprobar una ruta interna recargada directamente.
-3. Preparar evidencias, GitHub y presentación individual.
-4. Generar el ZIP final sin `node_modules` ni la carpeta `coverage`, salvo que el docente indique lo contrario.
+## 7. Producción y puntos pendientes
+
+El archivo `.env.production` utiliza las siguientes rutas relativas, previstas para un proxy como el archivo `infraestructura/nginx-tres-servicios.conf` del ZIP completo:
+
+```dotenv
+VITE_AUTH_API_URL=/api/auth-service/v1
+VITE_API_URL=/api/productos-service/v1
+VITE_VENTAS_API_URL=/api/ventas-service/v1
+```
+
+**No hay evidencia en esta revisión de un despliegue funcional en AWS o Docker.** La configuración de Nginx es una propuesta de despliegue que debe verificarse si se utiliza. La Forma E contiene además requisitos como mapa interactivo y operaciones completas de cuenta corriente, cuyo cumplimiento debe revisarse por separado.
+
+## 8. Documentación académica
+
+Para evitar información contradictoria se retiraron del frontend del examen los informes e instrucciones históricas de EP2. Los documentos actualizados se entregan **fuera del código**, en el ZIP de documentación:
+
+- `ERS_Ferreteria_Los_Maestros_EFT_V3.docx`
+- `Manual_Usuario_EFT_Ferreteria_Los_Maestros.docx`
+- `Documento_Cobertura_Testing_EFT_Ferreteria_Los_Maestros.docx`
+- `Documentacion_APIs_EFT_Ferreteria_Los_Maestros.docx`
+- `Documento_APIs_e_Integracion_EFT_Ferreteria_Los_Maestros.docx`
+
+No se modificaron los componentes React ni sus pruebas para esta limpieza documental.

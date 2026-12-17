@@ -1,6 +1,6 @@
-import { API_URL, llamarApi } from "./api";
+import { VENTAS_API_URL, llamarApi } from "./api";
 
-const URL_BOLETAS = `${API_URL}/boletas`;
+const URL_BOLETAS = `${VENTAS_API_URL}/boletas`;
 
 // Arma el JSON de BoletaRequest. Solo se envían productoId y cantidad:
 // el precio, el total y el descuento de stock los calcula el backend.
