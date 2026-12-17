@@ -129,27 +129,3 @@ Las advertencias de React Router relativas a su versión 7 y de Mockito sobre ca
 - Se comprobaron restricciones 401, 403 y de navegación por roles.
 
 Estas evidencias no significan que se hayan probado todas las rutas o escenarios de error; la anulación con restitución de stock, los cortes de red y el despliegue público permanecen pendientes de verificación específica.
-
-## 7. Producción y puntos pendientes
-
-El archivo `.env.production` utiliza las siguientes rutas relativas, previstas para un proxy como el archivo `infraestructura/nginx-tres-servicios.conf` del ZIP completo:
-
-```dotenv
-VITE_AUTH_API_URL=/api/auth-service/v1
-VITE_API_URL=/api/productos-service/v1
-VITE_VENTAS_API_URL=/api/ventas-service/v1
-```
-
-**No hay evidencia en esta revisión de un despliegue funcional en AWS o Docker.** La configuración de Nginx es una propuesta de despliegue que debe verificarse si se utiliza. La Forma E contiene además requisitos como mapa interactivo y operaciones completas de cuenta corriente, cuyo cumplimiento debe revisarse por separado.
-
-## 8. Documentación académica
-
-Para evitar información contradictoria se retiraron del frontend del examen los informes e instrucciones históricas de EP2. Los documentos actualizados se entregan **fuera del código**, en el ZIP de documentación:
-
-- `ERS_Ferreteria_Los_Maestros_EFT_V3.docx`
-- `Manual_Usuario_EFT_Ferreteria_Los_Maestros.docx`
-- `Documento_Cobertura_Testing_EFT_Ferreteria_Los_Maestros.docx`
-- `Documentacion_APIs_EFT_Ferreteria_Los_Maestros.docx`
-- `Documento_APIs_e_Integracion_EFT_Ferreteria_Los_Maestros.docx`
-
-No se modificaron los componentes React ni sus pruebas para esta limpieza documental.
